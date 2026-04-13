@@ -1,0 +1,9 @@
+.jira-link-ticket {
+	cursor: pointer;
+	text-decoration: underline;
+	color: var(--text-accent);
+}
+
+.jira-link-ticket:hover {
+	color: var(--text-accent-hover);
+}

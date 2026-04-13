@@ -1,0 +1,9 @@
+{
+	"id": "jira-link",
+	"name": "Jira Link",
+	"version": "1.0.0",
+	"minAppVersion": "0.15.0",
+	"description": "Automatically converts Jira ticket references (e.g. ABC-1234) into clickable links to your Jira instance.",
+	"author": "Doug Hughes",
+	"isDesktopOnly": false
+}
