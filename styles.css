@@ -7,3 +7,35 @@
 .jira-link-ticket:hover {
 	color: var(--text-accent-hover);
 }
+
+.jira-link-badge {
+	font-size: 0.85em;
+	white-space: nowrap;
+	margin-left: 4px;
+}
+
+.jira-link-status {
+	color: var(--text-muted);
+}
+
+.jira-link-loading {
+	color: var(--text-muted);
+}
+
+.jira-link-failed {
+	color: var(--text-muted);
+	opacity: 0.7;
+}
+
+.jira-link-refresh {
+	cursor: pointer;
+	color: var(--text-muted);
+	margin-left: 4px;
+	opacity: 0.5;
+	transition: opacity 0.15s;
+}
+
+.jira-link-refresh:hover {
+	opacity: 1;
+	color: var(--text-normal);
+}
