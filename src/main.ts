@@ -19,10 +19,12 @@ import type { JiraStatus } from "./types";
 // Matches Jira-style ticket IDs: 2+ uppercase letters, dash, 1+ digits
 const TICKET_REGEX = /\b[A-Z]{2,}-\d+\b/g;
 
-// Characters that, when immediately after a ticket ID, suppress the status badge.
-// Covers branch names (FX-1234/dh/foo), identifier continuations (FX-1234-foo),
-// paths, and scoped refs, while leaving sentence punctuation like "FX-1234." intact.
-const BADGE_SUPPRESS_CHARS = new Set(["/", "\\", "-", "_", ":"]);
+// Characters that, when immediately after a match, indicate the ID is part of a
+// larger identifier (branch names like FX-1234/dh/foo, paths, scoped refs,
+// continuations like FX-1234-foo) rather than a standalone ticket reference.
+// In those cases we suppress both the link and the badge — leave the text untouched.
+// Sentence punctuation like "FX-1234." is intentionally not in this set.
+const TICKET_SUPPRESS_CHARS = new Set(["/", "\\", "-", "_", ":"]);
 
 // Palette for auto-assigned status colors. Drawn from Atlassian's design system —
 // medium saturation, pre-vetted to read well on both dark and light themes.
@@ -247,9 +249,14 @@ export default class JiraLinkPlugin extends Plugin {
 
 				const ticketId = match[0];
 				const endIdx = match.index + ticketId.length;
+				const nextChar = text[endIdx] ?? "";
 
-				if (this.notTickets.has(ticketId)) {
-					// Confirmed-not-a-ticket: render as plain text, kick no badge.
+				// Skip if it's a confirmed-not-a-ticket OR the next char tells us
+				// this is part of a larger identifier (branch name, path, etc.).
+				if (
+					this.notTickets.has(ticketId) ||
+					this.shouldSuppressTicket(nextChar)
+				) {
 					fragment.appendChild(document.createTextNode(ticketId));
 					lastIndex = endIdx;
 					continue;
@@ -264,14 +271,11 @@ export default class JiraLinkPlugin extends Plugin {
 				anchor.setAttr("rel", "noopener noreferrer");
 				fragment.appendChild(anchor);
 
-				const nextChar = text[endIdx] ?? "";
-				if (!this.shouldSuppressBadge(nextChar)) {
-					const badge = document.createElement("span");
-					badge.className = "jira-link-badge";
-					badge.dataset.ticketId = ticketId;
-					this.renderBadge(badge, this.getStatus(ticketId), ticketId);
-					fragment.appendChild(badge);
-				}
+				const badge = document.createElement("span");
+				badge.className = "jira-link-badge";
+				badge.dataset.ticketId = ticketId;
+				this.renderBadge(badge, this.getStatus(ticketId), ticketId);
+				fragment.appendChild(badge);
 
 				lastIndex = endIdx;
 			}
@@ -331,8 +335,8 @@ export default class JiraLinkPlugin extends Plugin {
 
 	// ── Badge Rendering (shared) ─────────────────────────────────────
 
-	private shouldSuppressBadge(nextChar: string): boolean {
-		return BADGE_SUPPRESS_CHARS.has(nextChar);
+	private shouldSuppressTicket(nextChar: string): boolean {
+		return TICKET_SUPPRESS_CHARS.has(nextChar);
 	}
 
 	renderBadge(
@@ -514,8 +518,17 @@ export default class JiraLinkPlugin extends Plugin {
 								continue;
 							}
 
-							// Skip confirmed-not-a-ticket IDs entirely — leave them as plain text.
-							if (plugin.isNotTicket(ticketId)) {
+							const nextChar = view.state.doc.sliceString(
+								end,
+								end + 1
+							);
+
+							// Skip confirmed-not-a-tickets and IDs that are part of a
+							// larger identifier (e.g. branch name, path).
+							if (
+								plugin.isNotTicket(ticketId) ||
+								plugin.shouldSuppressTicket(nextChar)
+							) {
 								continue;
 							}
 
@@ -529,17 +542,11 @@ export default class JiraLinkPlugin extends Plugin {
 							// Trigger fetch so badge gets data
 							plugin.getStatus(ticketId);
 
-							const nextChar = view.state.doc.sliceString(
-								end,
-								end + 1
-							);
-							if (!plugin.shouldSuppressBadge(nextChar)) {
-								entries.push({
-									kind: "badge",
-									at: end,
-									ticketId,
-								});
-							}
+							entries.push({
+								kind: "badge",
+								at: end,
+								ticketId,
+							});
 						}
 					}
 
